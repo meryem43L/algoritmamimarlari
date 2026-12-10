@@ -63,7 +63,9 @@ class InventoryPanel extends JPanel {
 
     private void open(String next) {
         page = next;
-        message.setText(" ");
+        message.setText(data.hasLegacyHistory() && (next.equals(HOME) || next.equals(HISTORY))
+                ? "Parti numarası eksik eski hareketler geçmişte gösterilir. Stok toplamı kayıtlı partilerden hesaplanır."
+                : " ");
         title.setText(next.equals(HOME) ? "Depo Stok Yönetimi" : next);
         search.setText("");
         tools.removeAll();
@@ -173,7 +175,7 @@ class InventoryPanel extends JPanel {
         if (movements) {
             for (StockMovement m : data.getMovementHistory().getMovementsNewestFirst())
                 rows.addRow(new Object[]{m.getMovementId(), m.getDate(), m.getType(), m.getProductId(),
-                        m.getBatchId(), m.getQuantity()});
+                        m.hasBatch() ? m.getBatchId() : "Bilinmiyor", m.getQuantity()});
         } else {
             String query = search.getText().trim().toLowerCase(TURKISH);
             for (Product p : data.getProducts()) {

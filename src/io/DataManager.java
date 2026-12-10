@@ -11,6 +11,7 @@ public class DataManager {
     private final StockManager stock = new StockManager();
     private final MovementHistory history;
     private int lastMovementId;
+    private boolean hasLegacyHistory;
 
     public DataManager() {
         FileManager.initializeFiles();
@@ -21,6 +22,7 @@ public class DataManager {
         List<StockBatch> batches = FileManager.loadBatches();
         for (StockMovement m : history.getMovementsOldestFirst()) {
             lastMovementId = Math.max(lastMovementId, m.getMovementId());
+            if (!m.hasBatch()) hasLegacyHistory = true;
         }
         if (batches.isEmpty()) batches = restoreBatches();
         for (StockBatch b : batches) {
@@ -38,6 +40,7 @@ public class DataManager {
     private List<StockBatch> restoreBatches() {
         Map<Integer, StockBatch> result = new LinkedHashMap<>();
         for (StockMovement m : history.getMovementsOldestFirst()) {
+            if (!m.hasBatch()) continue;
             int id = m.getBatchId();
             StockBatch batch = result.get(id);
             if ("GIRIS".equals(m.getType()) && batch == null) {
@@ -55,6 +58,7 @@ public class DataManager {
 
     public List<Product> getProducts() { return products.getProducts(); }
     public MovementHistory getMovementHistory() { return history; }
+    public boolean hasLegacyHistory() { return hasLegacyHistory; }
     public Product find(String code) { return products.urunKoduIleBul(code); }
     public void showCriticalStock() { products.kritikStokKontrol(); }
 
