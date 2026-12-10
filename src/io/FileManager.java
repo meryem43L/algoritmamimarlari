@@ -67,7 +67,7 @@ public class FileManager {
         return batches;
     }
 
-    // Publish all three files together. A restart completes an interrupted publication.
+   
     public static void save(List<Product> products, List<StockBatch> batches, MovementHistory history) {
         List<String> stock = new ArrayList<>();
         for (StockBatch b : batches) {
