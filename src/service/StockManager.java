@@ -12,7 +12,7 @@ import model.StockBatch;
 public class StockManager {
    private List<StockBatch> batches = new ArrayList<>();
    
-//adds new stock batch
+
    public void addBatch(StockBatch batch) {
 	   if (batch==null) {
 		   throw new IllegalArgumentException( 
@@ -48,7 +48,7 @@ public class StockManager {
 		    batches.add(batch);
 }
    
-//Bir urunun toplam stok miktarini hesaplama 
+
     public int getTotalStock(int productId) {
     	int total = 0;
     	
@@ -60,14 +60,14 @@ public class StockManager {
                return total ;
     }
    
- //FIFO mantigiyla stok cikisi
+ 
     public boolean removeStock(int productId, int quantity) {
     	
             return !
             		removeStockWithDetails(productId, quantity).isEmpty();
             }
             
- //cikis detaylarını tutmak icin         
+         
     public Map<Integer, Integer> removeStockWithDetails(int productId, int quantity) {
     	
     	Map<Integer, Integer> deductions = new LinkedHashMap<>();
@@ -110,7 +110,7 @@ public class StockManager {
     }
            
  
-  //Stok partisi miktar guncelleme  
+    
     public boolean updateBatchQuantity (int batchId, int newQuantity) {
     	      
     	      for (StockBatch batch : batches) {
@@ -135,7 +135,7 @@ public class StockManager {
     	
     }
     
-  //hatali partiyi silme 
+   
     public boolean deleteBatch(int batchId) {
     	
     	    for (StockBatch batch : batches) {
@@ -155,7 +155,7 @@ public class StockManager {
     	return false;
     	
  }
-  //tarihe göre siralam
+  
     public List<StockBatch> getBatchesSortedByDate(){
     	
     	List<StockBatch> sorted = new ArrayList<>(batches);
@@ -164,7 +164,7 @@ public class StockManager {
     	return sorted;
     }
     
- //urune gore parti arama
+
     public List<StockBatch> getBatchesByProduct(int productId) {
     	
     	List<StockBatch> result = new ArrayList<>();
@@ -181,7 +181,7 @@ public class StockManager {
     }
     
  
- //stok partilerini liste olarak verir
+ 
     public List<StockBatch> getBatches(){
     	return new ArrayList<>(batches);
     }
