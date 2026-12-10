@@ -30,7 +30,7 @@ public class Product {
         this.stokMiktari = stokMiktari;
     }
 
-    // Getters ve Setters
+   
 
     public String getUrunKodu() {
         return productCode;
