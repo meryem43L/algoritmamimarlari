@@ -1,9 +1,17 @@
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 import model.StockBatch;
 
@@ -12,6 +20,7 @@ public class Main {
     private static ArrayList<Product> urunler = new ArrayList<>();
     private static StockManager stokYoneticisi = new StockManager();
     private static int partiNo = 1;
+    private static final Path DOSYA = Paths.get("veriler.txt"); // YENİ: veriler burada saklanır
 
     private static JFrame pencere;
     private static CardLayout sayfalar = new CardLayout();
@@ -91,12 +100,12 @@ public class Main {
             aramaPaneli.setOpaque(false);
             JButton araButonu = new JButton("Ara");
             JButton ekleButonu = new JButton("Ürün Ekle");
-            JButton kaldirButonu = new JButton("Ürünü Kaldır"); // YENİ
+            JButton kaldirButonu = new JButton("Ürünü Kaldır");
             aramaPaneli.add(new JLabel("Ürün ara:"));
             aramaPaneli.add(arama);
             aramaPaneli.add(araButonu);
             aramaPaneli.add(ekleButonu);
-            aramaPaneli.add(kaldirButonu); // YENİ
+            aramaPaneli.add(kaldirButonu);
 
             JPanel urunSayfasi = new JPanel(new BorderLayout(10, 15));
             urunSayfasi.setOpaque(false);
@@ -126,11 +135,99 @@ public class Main {
             araButonu.addActionListener(e -> urunAra());
             arama.addActionListener(e -> urunAra());
             ekleButonu.addActionListener(e -> urunEkle());
-            kaldirButonu.addActionListener(e -> urunKaldir()); // YENİ
+            kaldirButonu.addActionListener(e -> urunKaldir());
 
+            yukle(); // YENİ: kayıtlı verileri geri yükle
             yenile();
             pencere.setVisible(true);
         });
+    }
+
+    // YENİ: tab ve satır sonu karakterlerini temizler (dosya formatını bozmasın)
+    private static String temizle(String s) {
+        return s.replace("\t", " ").replace("\n", " ").replace("\r", " ");
+    }
+
+    // YENİ: ürünleri ve stok partilerini dosyaya yazar
+    private static void kaydet() {
+        List<String> satirlar = new ArrayList<>();
+        for (Product p : urunler) {
+            satirlar.add("P\t" + p.getId() + "\t" + temizle(p.getUrunKodu()) + "\t" + temizle(p.getUrunAdi())
+                    + "\t" + temizle(p.getKategori()) + "\t" + p.getKritikStokSeviyesi());
+        }
+        for (StockBatch b : stokYoneticisi.getBatchesSortedByDate()) {
+            if (!urunAdi(b.getProductId()).equals("?")) { // kaldırılan ürünlerin partileri kaydedilmez
+                satirlar.add("B\t" + b.getBatchId() + "\t" + b.getProductId() + "\t" + b.getInitialQuantity()
+                        + "\t" + b.getCurrentQuantity() + "\t" + b.getEntryDate());
+            }
+        }
+        try {
+            Files.write(DOSYA, satirlar, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(pencere, "Veriler kaydedilemedi: " + e.getMessage());
+        }
+    }
+
+    // YENİ: dosyadaki verileri okuyup ürünleri ve partileri geri oluşturur
+    private static void yukle() {
+        if (!Files.exists(DOSYA)) {
+            return;
+        }
+
+        List<String> satirlar;
+        try {
+            satirlar = Files.readAllLines(DOSYA, StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            JOptionPane.showMessageDialog(pencere, "Veriler okunamadı: " + e.getMessage());
+            return;
+        }
+
+        Map<Integer, Integer> kullanilan = new HashMap<>(); // ürün id -> çıkış yapılmış toplam miktar
+
+        for (String satir : satirlar) {
+            String[] a = satir.split("\t");
+            try {
+                if (a[0].equals("P") && a.length >= 6) {
+                    urunler.add(new Product(Integer.parseInt(a[1]), a[2], a[3], a[4],
+                            Integer.parseInt(a[5]), 0));
+                } else if (a[0].equals("B") && a.length >= 6) {
+                    int batchId = Integer.parseInt(a[1]);
+                    int urunId = Integer.parseInt(a[2]);
+                    int ilk = Integer.parseInt(a[3]);
+                    int kalan = Integer.parseInt(a[4]);
+
+                    stokYoneticisi.addBatch(new StockBatch(batchId, urunId, ilk, a[5]));
+                    kullanilan.merge(urunId, ilk - kalan, Integer::sum);
+                    if (batchId >= partiNo) {
+                        partiNo = batchId + 1;
+                    }
+                }
+            } catch (RuntimeException e) {
+                // bozuk satırı atla
+            }
+        }
+
+        // Daha önce yapılan çıkışları yeniden uygula, kalan miktarlar eskisi gibi olsun
+        for (Map.Entry<Integer, Integer> k : kullanilan.entrySet()) {
+            if (k.getValue() > 0) {
+                stokYoneticisi.removeStock(k.getKey(), k.getValue());
+            }
+        }
+
+        for (Product p : urunler) {
+            p.setStokMiktari(stokYoneticisi.getTotalStock(p.getId()));
+        }
+    }
+
+    // YENİ: mevcut en büyük id'nin bir fazlası (silme sonrası id çakışmasını önler)
+    private static int sonrakiUrunId() {
+        int enBuyuk = 0;
+        for (Product p : urunler) {
+            if (p.getId() > enBuyuk) {
+                enBuyuk = p.getId();
+            }
+        }
+        return enBuyuk + 1;
     }
 
     private static void urunAra() {
@@ -174,7 +271,8 @@ public class Main {
                 return;
             }
 
-            urunler.add(new Product(urunler.size() + 1, kodYazi, adYazi, kategoriYazi, kritikSeviye, 0));
+            urunler.add(new Product(sonrakiUrunId(), kodYazi, adYazi, kategoriYazi, kritikSeviye, 0)); // YENİ: sonrakiUrunId()
+            kaydet(); // YENİ
             arama.setText("");
             aktifSayfa = "urunler";
             sayfalar.show(sayfaAlani, "urunler");
@@ -193,7 +291,7 @@ public class Main {
         }
     }
 
-    // YENİ: tabloda seçili ürünü listeden kaldırır
+    // tabloda seçili ürünü listeden kaldırır
     private static void urunKaldir() {
         int satir = tablo.getSelectedRow();
         if (satir == -1) {
@@ -208,6 +306,7 @@ public class Main {
                 break;
             }
         }
+        kaydet(); // YENİ
         yenile();
     }
 
@@ -245,6 +344,7 @@ public class Main {
             stokYoneticisi.addBatch(parti);
             partiNo++;
             urun.setStokMiktari(stokYoneticisi.getTotalStock(urun.getId()));
+            kaydet(); // YENİ
             yenile();
         } catch (NumberFormatException e) {
             JOptionPane.showMessageDialog(pencere, "Miktar tam sayı olmalı.");
@@ -276,6 +376,7 @@ public class Main {
 
             if (stokYoneticisi.removeStock(urun.getId(), adet)) {
                 urun.setStokMiktari(stokYoneticisi.getTotalStock(urun.getId()));
+                kaydet(); // YENİ
                 yenile();
             } else {
                 JOptionPane.showMessageDialog(pencere, "Geçersiz miktar veya yetersiz stok.");
