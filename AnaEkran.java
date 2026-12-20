@@ -8,7 +8,7 @@ import java.util.Locale;
 
 import model.StockBatch;
 
-public class Main {
+public class AnaEkran {
 
     // ---- Sabitler ----
     private static final Locale TR_LOCALE = Locale.forLanguageTag("tr-TR");
