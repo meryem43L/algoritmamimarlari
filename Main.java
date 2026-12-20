@@ -12,6 +12,7 @@ public class Main {
     private static ArrayList<Product> urunler = new ArrayList<>();
     private static StockManager stokYoneticisi = new StockManager();
     private static int partiNo = 1;
+    private static int urunNo = 1; // YENİ: silme sonrası id çakışmasını önler
 
     private static JFrame pencere;
     private static CardLayout sayfalar = new CardLayout();
@@ -171,7 +172,7 @@ public class Main {
                 return;
             }
 
-            urunler.add(new Product(urunler.size() + 1, kodYazi, adYazi, kategoriYazi, kritikSeviye, 0));
+            urunler.add(new Product(urunNo++, kodYazi, adYazi, kategoriYazi, kritikSeviye, 0)); // YENİ: urunNo++
             arama.setText("");
             aktifSayfa = "urunler";
             sayfalar.show(sayfaAlani, "urunler");
@@ -255,6 +256,12 @@ public class Main {
 
             if (stokYoneticisi.removeStock(urun.getId(), adet)) {
                 urun.setStokMiktari(stokYoneticisi.getTotalStock(urun.getId()));
+
+                // YENİ: stok 0 olduysa ürünü listeden sil
+                if (urun.getStokMiktari() == 0) {
+                    urunler.remove(urun);
+                }
+
                 yenile();
             } else {
                 JOptionPane.showMessageDialog(pencere, "Geçersiz miktar veya yetersiz stok.");
@@ -327,7 +334,11 @@ public class Main {
 
         hareketModel.setRowCount(0);
         for (StockBatch b : stokYoneticisi.getBatchesSortedByDate()) {
-            hareketModel.addRow(new Object[]{b.getBatchId(), urunAdi(b.getProductId()),
+            String ad = urunAdi(b.getProductId());
+            if (ad.equals("?")) { // YENİ: silinen ürünün hareketlerini gösterme
+                continue;
+            }
+            hareketModel.addRow(new Object[]{b.getBatchId(), ad,
                     b.getEntryDate(), b.getInitialQuantity(), b.getCurrentQuantity()});
         }
 
