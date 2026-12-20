@@ -12,7 +12,6 @@ public class Main {
     private static ArrayList<Product> urunler = new ArrayList<>();
     private static StockManager stokYoneticisi = new StockManager();
     private static int partiNo = 1;
-    private static int urunNo = 1; // YENİ: silme sonrası id çakışmasını önler
 
     private static JFrame pencere;
     private static CardLayout sayfalar = new CardLayout();
@@ -92,10 +91,12 @@ public class Main {
             aramaPaneli.setOpaque(false);
             JButton araButonu = new JButton("Ara");
             JButton ekleButonu = new JButton("Ürün Ekle");
+            JButton kaldirButonu = new JButton("Ürünü Kaldır"); // YENİ
             aramaPaneli.add(new JLabel("Ürün ara:"));
             aramaPaneli.add(arama);
             aramaPaneli.add(araButonu);
             aramaPaneli.add(ekleButonu);
+            aramaPaneli.add(kaldirButonu); // YENİ
 
             JPanel urunSayfasi = new JPanel(new BorderLayout(10, 15));
             urunSayfasi.setOpaque(false);
@@ -125,6 +126,7 @@ public class Main {
             araButonu.addActionListener(e -> urunAra());
             arama.addActionListener(e -> urunAra());
             ekleButonu.addActionListener(e -> urunEkle());
+            kaldirButonu.addActionListener(e -> urunKaldir()); // YENİ
 
             yenile();
             pencere.setVisible(true);
@@ -172,7 +174,7 @@ public class Main {
                 return;
             }
 
-            urunler.add(new Product(urunNo++, kodYazi, adYazi, kategoriYazi, kritikSeviye, 0)); // YENİ: urunNo++
+            urunler.add(new Product(urunler.size() + 1, kodYazi, adYazi, kategoriYazi, kritikSeviye, 0));
             arama.setText("");
             aktifSayfa = "urunler";
             sayfalar.show(sayfaAlani, "urunler");
@@ -189,6 +191,24 @@ public class Main {
         } catch (IllegalArgumentException e) {
             JOptionPane.showMessageDialog(pencere, e.getMessage());
         }
+    }
+
+    // YENİ: tabloda seçili ürünü listeden kaldırır
+    private static void urunKaldir() {
+        int satir = tablo.getSelectedRow();
+        if (satir == -1) {
+            JOptionPane.showMessageDialog(pencere, "Ürün seçilmedi.");
+            return;
+        }
+
+        String kod = (String) model.getValueAt(satir, 0);
+        for (Product p : urunler) {
+            if (p.getUrunKodu().equals(kod)) {
+                urunler.remove(p);
+                break;
+            }
+        }
+        yenile();
     }
 
     private static void stokGirisi() {
@@ -256,12 +276,6 @@ public class Main {
 
             if (stokYoneticisi.removeStock(urun.getId(), adet)) {
                 urun.setStokMiktari(stokYoneticisi.getTotalStock(urun.getId()));
-
-                // YENİ: stok 0 olduysa ürünü listeden sil
-                if (urun.getStokMiktari() == 0) {
-                    urunler.remove(urun);
-                }
-
                 yenile();
             } else {
                 JOptionPane.showMessageDialog(pencere, "Geçersiz miktar veya yetersiz stok.");
@@ -334,11 +348,7 @@ public class Main {
 
         hareketModel.setRowCount(0);
         for (StockBatch b : stokYoneticisi.getBatchesSortedByDate()) {
-            String ad = urunAdi(b.getProductId());
-            if (ad.equals("?")) { // YENİ: silinen ürünün hareketlerini gösterme
-                continue;
-            }
-            hareketModel.addRow(new Object[]{b.getBatchId(), ad,
+            hareketModel.addRow(new Object[]{b.getBatchId(), urunAdi(b.getProductId()),
                     b.getEntryDate(), b.getInitialQuantity(), b.getCurrentQuantity()});
         }
 
